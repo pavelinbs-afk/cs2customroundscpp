@@ -23,8 +23,13 @@
 namespace
 {
 static const char* kSigsTakeDamageOldLinux[] = {
+	// Current (AG2+): push rbp; pxor xmm0,xmm0; mov rbp,rsp; ...
 	"55 66 0F EF C0 48 89 E5 41 57 41 56 41 55 49 89 FD 31 FF",
+	// endbr64-prefixed variant (CET)
+	"F3 0F 1E FA 55 66 0F EF C0 48 89 E5 41 57 41 56 41 55 49 89 FD 31 FF",
+	// Older / shorter AG2-less frame
 	"55 48 89 E5 41 57 41 56 41 55 49 89 FD 31 FF",
+	"F3 0F 1E FA 55 48 89 E5 41 57 41 56 41 55 49 89 FD 31 FF",
 	nullptr
 };
 
@@ -45,14 +50,25 @@ static size_t g_stolen = 0;
 static uint8_t g_origBytes[32] = {};
 static bool g_hooked = false;
 static bool g_installFailed = false;
+static bool g_delegatedToCss = false;
 
 static size_t StolenFromPrologue(const uint8_t* p)
 {
-	if (p[0] == 0x55 && p[1] == 0x66 && p[2] == 0x0F && p[3] == 0xEF && p[4] == 0xC0)
-		return 19;
-	if (p[0] == 0x55 && p[1] == 0x48 && p[2] == 0x89 && p[3] == 0xE5)
-		return 15;
+	size_t off = 0;
+	if (p[0] == 0xF3 && p[1] == 0x0F && p[2] == 0x1E && p[3] == 0xFA)
+		off = 4;
+
+	const uint8_t* q = p + off;
+	if (q[0] == 0x55 && q[1] == 0x66 && q[2] == 0x0F && q[3] == 0xEF && q[4] == 0xC0)
+		return off + 19;
+	if (q[0] == 0x55 && q[1] == 0x48 && q[2] == 0x89 && q[3] == 0xE5)
+		return off + 15;
 	return 0;
+}
+
+static bool IsAlreadyTrampolined(const uint8_t* p)
+{
+	return (p[0] == 0xFF && p[1] == 0x25) || p[0] == 0xE9;
 }
 
 static bool IsPlayerPawnEntity(CEntityInstance* pEnt)
@@ -128,27 +144,46 @@ static bool InstallJump(void* pTarget, size_t stolen)
 	return true;
 }
 
+static void* ResolveTakeDamageOld()
+{
+	if (void* p = FindFunctionSignatureAny(SERVER_LIB, ".text", kSigsTakeDamageOldLinux))
+		return p;
+
+	// CSS (and others) patch the prologue for OnPlayerTakeDamagePre — byte sig then misses.
+	// Resolve via the unique assert string still referenced from inside the function.
+	return FindFunctionByStringRef(SERVER_LIB, "CBaseEntity::TakeDamageOld");
+}
+
 } // namespace
 
 bool GrenadeShotHook_Install()
 {
 	if (g_hooked)
 		return true;
-	if (g_installFailed)
+	if (g_installFailed || g_delegatedToCss)
 		return false;
 
-	void* pFunc = FindFunctionSignatureAny(SERVER_LIB, ".text", kSigsTakeDamageOldLinux);
+	void* pFunc = ResolveTakeDamageOld();
 	if (!pFunc)
 	{
-		Warning("[CR] TakeDamageOld signature not found — GrenadeShot bullet block disabled\n");
+		Warning("[CR] TakeDamageOld not found — GrenadeShot bullet block relies on CSS OnPlayerTakeDamagePre\n");
 		g_installFailed = true;
 		return false;
 	}
 
-	const size_t stolen = StolenFromPrologue(reinterpret_cast<const uint8_t*>(pFunc));
+	auto* bytes = reinterpret_cast<const uint8_t*>(pFunc);
+	if (IsAlreadyTrampolined(bytes))
+	{
+		// Typical when CounterStrikeSharp already owns TakeDamageOld.
+		CR_Log("TakeDamageOld @ %p already trampolined — MM bullet block skipped (use CSS listener)", pFunc);
+		g_delegatedToCss = true;
+		return false;
+	}
+
+	const size_t stolen = StolenFromPrologue(bytes);
 	if (stolen < 14 || stolen > sizeof(g_origBytes))
 	{
-		Warning("[CR] TakeDamageOld prologue not recognized — refusing to hook\n");
+		Warning("[CR] TakeDamageOld prologue not recognized @ %p — refusing to hook (CSS listener still OK)\n", pFunc);
 		g_installFailed = true;
 		return false;
 	}
@@ -209,4 +244,9 @@ void GrenadeShotHook_Uninstall()
 bool GrenadeShotHook_IsInstalled()
 {
 	return g_hooked;
+}
+
+bool GrenadeShotHook_IsDelegated()
+{
+	return g_delegatedToCss;
 }

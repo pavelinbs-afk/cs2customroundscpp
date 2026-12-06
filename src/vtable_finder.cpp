@@ -294,6 +294,107 @@ void* FindFunctionSignatureAny(const char* moduleSuffix, const char* sectionName
 	return nullptr;
 }
 
+static bool LooksLikePrologue(const uint8_t* p)
+{
+	// endbr64; push rbp ...
+	if (p[0] == 0xF3 && p[1] == 0x0F && p[2] == 0x1E && p[3] == 0xFA && p[4] == 0x55)
+		return true;
+	// push rbp
+	if (p[0] == 0x55)
+		return true;
+	// absolute jmp [rip+0] — already hooked by CSS / another trampoline
+	if (p[0] == 0xFF && p[1] == 0x25)
+		return true;
+	// near jmp
+	if (p[0] == 0xE9)
+		return true;
+	return false;
+}
+
+static void* WalkBackToPrologue(uint8_t* from, const uint8_t* secBase, size_t maxBack = 512)
+{
+	for (size_t back = 0; back < maxBack; ++back)
+	{
+		uint8_t* cand = from - back;
+		if (cand < secBase)
+			break;
+		if (!LooksLikePrologue(cand))
+			continue;
+		// Prefer real push-rbp / endbr prologues over mid-function coincidences:
+		// require either endbr+push or push immediately followed by a common frame setup.
+		if (cand[0] == 0xF3)
+			return cand;
+		if (cand[0] == 0x55)
+		{
+			// 55 66 0F EF C0 / 55 48 89 E5 / 55 48 8D ...
+			if ((cand[1] == 0x66 && cand[2] == 0x0F) || cand[1] == 0x48 || cand[1] == 0x41)
+				return cand;
+		}
+		if ((cand[0] == 0xFF && cand[1] == 0x25) || cand[0] == 0xE9)
+			return cand; // already trampolined entry
+	}
+	return nullptr;
+}
+
+void* FindFunctionByStringRef(const char* moduleSuffix, const char* needle)
+{
+	if (!moduleSuffix || !needle || !*needle)
+		return nullptr;
+
+	ModuleSections mod;
+	if (!ReadSections(moduleSuffix, mod))
+		return nullptr;
+
+	// Substring match (assert text continues after the function name, so no trailing NUL).
+	const size_t nlen = strlen(needle);
+	void* strHit = nullptr;
+	for (const auto& sec : mod.sections)
+	{
+		if (sec.name.find(".rodata") == std::string::npos && sec.name != ".data")
+			continue;
+		strHit = SearchBytes(sec.base, sec.size, needle, nlen);
+		if (strHit)
+			break;
+	}
+	if (!strHit)
+	{
+		// Broad fallback across all allocated sections.
+		for (const auto& sec : mod.sections)
+		{
+			strHit = SearchBytes(sec.base, sec.size, needle, nlen);
+			if (strHit)
+				break;
+		}
+	}
+	if (!strHit)
+		return nullptr;
+
+	const uintptr_t strAddr = reinterpret_cast<uintptr_t>(strHit);
+
+	for (const auto& sec : mod.sections)
+	{
+		if (sec.name.find(".text") == std::string::npos || !sec.base || sec.size < 7)
+			continue;
+
+		for (size_t i = 0; i + 7 <= sec.size; ++i)
+		{
+			const uint8_t* p = sec.base + i;
+			// LEA r64, [rip+disp32]: REX.W (48/4C) 8D ModRM(mod=00,rm=101) disp32
+			if (!((p[0] == 0x48 || p[0] == 0x4C) && p[1] == 0x8D && (p[2] & 0xC7) == 0x05))
+				continue;
+			const int32_t disp = *reinterpret_cast<const int32_t*>(p + 3);
+			const uintptr_t target = reinterpret_cast<uintptr_t>(p + 7) + disp;
+			if (target != strAddr)
+				continue;
+
+			if (void* pro = WalkBackToPrologue(sec.base + i, sec.base))
+				return pro;
+		}
+	}
+
+	return nullptr;
+}
+
 #else // !__linux__
 
 void* FindVirtualTable(const char*, const char* className)
@@ -308,6 +409,11 @@ void* FindFunctionSignature(const char*, const char*, const char*)
 }
 
 void* FindFunctionSignatureAny(const char*, const char*, const char* const*)
+{
+	return nullptr;
+}
+
+void* FindFunctionByStringRef(const char*, const char*)
 {
 	return nullptr;
 }

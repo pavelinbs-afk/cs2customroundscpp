@@ -7,8 +7,8 @@ enum class CRRoundMode : int
 	None = 0,
 	OneBullet = 1,
 	NoSound = 2,
-	Invert = 3,
-	GrenadeShot = 4,
+	GrenadeShot = 3,
+	DecoyFight = 4,
 };
 
 void Rounds_SetMode(CRRoundMode mode);

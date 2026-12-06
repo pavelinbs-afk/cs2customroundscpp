@@ -59,15 +59,12 @@ static constexpr int kItemDecoy = 47;
 static constexpr int kItemIncendiary = 48;
 static constexpr int kItemFlash = 43;
 
-// MatchZy / cs2-executes (current + endbr64 + pre-Oct2025).
+// SwiftlyS2 CHEGrenadeProjectile::EmitGrenade (Dec 2026) first — older MatchZy D7 last.
 static const char* kSigsHECreate[] = {
-	// current
-	"55 4C 89 C1 48 89 E5 41 57 49 89 D7",
-	// CET endbr64 + current
-	"F3 0F 1E FA 55 4C 89 C1 48 89 E5 41 57 49 89 D7",
-	// pre-Oct 2025
 	"55 4C 89 C1 48 89 E5 41 57 49 89 FF 41 56 49 89 D6",
 	"F3 0F 1E FA 55 4C 89 C1 48 89 E5 41 57 49 89 FF 41 56 49 89 D6",
+	"55 4C 89 C1 48 89 E5 41 57 49 89 D7",
+	"F3 0F 1E FA 55 4C 89 C1 48 89 E5 41 57 49 89 D7",
 	nullptr
 };
 
@@ -355,13 +352,19 @@ CEntityInstance* Entity_CreateGrenadeProjectile(
 	if (!fn)
 		return nullptr;
 
+	// MatchZy: Create with null owner, then set thrower + Teleport — factory alone does not launch.
 	CRVec3 angVel = vel;
-	CEntityInstance* pNade = fn(&pos, &ang, &vel, &angVel, pOwner, itemDef);
+	CEntityInstance* pNade = fn(&pos, &ang, &vel, &angVel, nullptr, itemDef);
 	if (!pNade)
 		return nullptr;
 
-	// Ownership only — do not Teleport after Create (can strip weapon VData linkage).
+	Schema_Set<uint16_t>(pNade, "CBaseCSGrenadeProjectile", "m_nItemIndex", static_cast<uint16_t>(itemDef));
+	Schema_Set<CRVec3>(pNade, "CBaseCSGrenadeProjectile", "m_vInitialPosition", pos);
+	Schema_Set<CRVec3>(pNade, "CBaseCSGrenadeProjectile", "m_vInitialVelocity", vel);
+	Schema_Set<CRVec3>(pNade, "CBaseCSGrenadeProjectile", "m_vecOriginalSpawnLocation", pos);
+
 	ApplyGrenadeOwnership(pNade, pOwner, teamNum);
+	Entity_Teleport(pNade, &pos, &ang, &vel);
 	return pNade;
 }
 

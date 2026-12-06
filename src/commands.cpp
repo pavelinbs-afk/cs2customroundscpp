@@ -4,7 +4,6 @@
 #include "entity_utils.h"
 #include "events.h"
 #include "grenade_shot_hook.h"
-#include "invert_hook.h"
 #include "rounds.h"
 #include "sound_hook.h"
 
@@ -56,8 +55,8 @@ static const char* RoundModeName(CRRoundMode mode)
 		case CRRoundMode::None: return "off";
 		case CRRoundMode::OneBullet: return "onebullet";
 		case CRRoundMode::NoSound: return "nosound";
-		case CRRoundMode::Invert: return "invert";
 		case CRRoundMode::GrenadeShot: return "grenadeshot";
+		case CRRoundMode::DecoyFight: return "decoyfight";
 		default: return "unknown";
 	}
 }
@@ -123,7 +122,7 @@ CON_COMMAND_F(cr_status, "CustomRounds status: version, hooks, mode, git build i
 		g_pCVar ? 1 : 0);
 	Msg("  events_hook : %s\n", Events_AreRegistered() ? "OK (listeners attached)" : "PENDING / not hooked yet");
 	Msg("  round_mode  : %d (%s)\n", static_cast<int>(mode), RoundModeName(mode));
-	Msg("  modules     : entity=%s create=%d spawn=%d accept=%d | nade HE=%d Molo=%d Decoy=%d Flash=%d | sound=%s sites=%d muted=%d | invert=%s | grenade_dmg=%s\n",
+	Msg("  modules     : entity=%s create=%d spawn=%d accept=%d | nade HE=%d Molo=%d Decoy=%d Flash=%d | sound=%s sites=%d muted=%d | grenade_dmg=%s\n",
 		EntityUtils_IsReady() ? "OK" : "FAIL",
 		EntityUtils_HasCreate() ? 1 : 0,
 		EntityUtils_HasDispatchSpawn() ? 1 : 0,
@@ -135,8 +134,8 @@ CON_COMMAND_F(cr_status, "CustomRounds status: version, hooks, mode, git build i
 		SoundHook_IsInstalled() ? "OK" : "FAIL",
 		SoundHook_GetSiteCount(),
 		SoundHook_IsMuted() ? 1 : 0,
-		InvertHook_IsInstalled() ? "OK" : "FAIL",
-		GrenadeShotHook_IsInstalled() ? "HOOKED" : "idle");
-	Msg("  commands    : customrounds_mm <0|1|2|3|4>, customrounds_tp <slot> x y z yaw, customrounds_tp_ready, cr_status\n");
+		GrenadeShotHook_IsInstalled() ? "HOOKED"
+			: (GrenadeShotHook_IsDelegated() ? "css" : "idle"));
+	Msg("  commands    : customrounds_mm <0|1|2>, customrounds_tp <slot> x y z yaw, customrounds_tp_ready, cr_status\n");
 	Msg("================================================\n");
 }

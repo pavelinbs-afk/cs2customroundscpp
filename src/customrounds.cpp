@@ -7,7 +7,6 @@
 #include "commands.h"
 #include "entity_utils.h"
 #include "grenade_shot_hook.h"
-#include "invert_hook.h"
 #include "players.h"
 #include "rounds.h"
 #include "sound_hook.h"
@@ -94,7 +93,7 @@ static void Cmd_CustomRoundsMM(const CCommand& args)
 {
 	if (args.ArgC() < 2)
 	{
-		Msg("Usage: customrounds_mm <0|1|2|3|4>  (0=off, 1=onebullet, 2=nosound, 3=invert, 4=grenadeshot)\n");
+		Msg("Usage: customrounds_mm <0|1|2>  (0=off, 1=onebullet, 2=nosound; 3/4 disabled pending rework)\n");
 		return;
 	}
 
@@ -104,10 +103,13 @@ static void Cmd_CustomRoundsMM(const CCommand& args)
 		case 0: Rounds_SetMode(CRRoundMode::None); break;
 		case 1: Rounds_SetMode(CRRoundMode::OneBullet); break;
 		case 2: Rounds_SetMode(CRRoundMode::NoSound); break;
-		case 3: Rounds_SetMode(CRRoundMode::Invert); break;
-		case 4: Rounds_SetMode(CRRoundMode::GrenadeShot); break;
+		case 3:
+		case 4:
+			Msg("[CR] customrounds_mm %d disabled (grenadeshot/decoyfight pending rework)\n", mode);
+			Rounds_SetMode(CRRoundMode::None);
+			return;
 		default:
-			Msg("Invalid mode %d (use 0..4)\n", mode);
+			Msg("Invalid mode %d (use 0..2)\n", mode);
 			return;
 	}
 
@@ -183,25 +185,22 @@ bool CustomRoundsPlugin::Load(PluginId id, ISmmAPI* ismm, char* error, size_t ma
 	AddGlobalByVtbl(m_EntitySystemSpawn, g_pEntSysVtbl);
 
 	Commands_Register();
-	new ConCommand("customrounds_mm", Cmd_CustomRoundsMM, "customrounds_mm <0|1|2|3|4>", FCVAR_GAMEDLL);
+	new ConCommand("customrounds_mm", Cmd_CustomRoundsMM, "customrounds_mm <0|1|2|3>", FCVAR_GAMEDLL);
 	new ConCommand("customrounds_tp", Cmd_CustomRoundsTp, "customrounds_tp <slot> <x> <y> <z> <yaw>", FCVAR_GAMEDLL);
 	(void)g_cvCustomRoundsTpReady;
 	(void)g_cvCustomRoundsTpEnable;
 
 	const bool bEntityUtils = EntityUtils_Init();
 	const bool bSoundHook = SoundHook_Install();
-	const bool bInvertHook = InvertHook_Install();
 
 	CR_Log("loaded %s v%s (%s)", GetName(), GetVersion(), GetDate());
-	CR_Log("modes: 0=off 1=onebullet 2=nosound 3=invert 4=grenadeshot | entity=%s sound=%s invert=%s grenade_dmg=on-demand",
+	CR_Log("modes: 0=off 1=onebullet 2=nosound (3/4 pending rework) | entity=%s sound=%s grenade_dmg=idle",
 		bEntityUtils ? "ok" : "FAILED",
-		bSoundHook ? "ok" : "FAILED",
-		bInvertHook ? "ok" : "FAILED");
-	META_CONPRINTF("[%s] Loaded %s v%s (%s) — customrounds_mm 0|1|2|3|4 entity=%s sound=%s invert=%s grenade=on-demand\n",
+		bSoundHook ? "ok" : "FAILED");
+	META_CONPRINTF("[%s] Loaded %s v%s (%s) — customrounds_mm 0|1|2 entity=%s sound=%s\n",
 		GetLogTag(), GetName(), GetVersion(), GetDate(),
 		bEntityUtils ? "ok" : "FAIL",
-		bSoundHook ? "ok" : "FAIL",
-		bInvertHook ? "ok" : "FAIL");
+		bSoundHook ? "ok" : "FAIL");
 
 	return true;
 }
@@ -211,7 +210,6 @@ bool CustomRoundsPlugin::Unload(char* error, size_t maxlen)
 	Events_Unregister();
 	GrenadeShotHook_Uninstall();
 	SoundHook_Uninstall();
-	InvertHook_Uninstall();
 	EntityUtils_Shutdown();
 
 	CR_Log("unloaded");

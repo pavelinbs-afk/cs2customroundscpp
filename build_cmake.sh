@@ -126,8 +126,19 @@ fi
 echo "=== BUILD OK ==="
 find "$BUILD/addons" -type f
 if [ "$BUILD" != "$ROOT/build" ] && [ -d "$BUILD/addons" ]; then
-  rm -rf "$ROOT/build"
-  mkdir -p "$ROOT/build"
-  cp -a "$BUILD/addons" "$ROOT/build/"
-  echo "==> Copied addons -> $ROOT/build/addons"
+  # Не трогаем весь $ROOT/build (часто root от Docker на /mnt/d) — только addons.
+  DEST_ADDONS="$ROOT/build/addons"
+  if ! mkdir -p "$DEST_ADDONS" 2>/dev/null; then
+    echo "==> WARN: cannot mkdir $DEST_ADDONS (permission?). Artifact stays at:" >&2
+    echo "    $SO" >&2
+  else
+    # Сносим только целевые артефакты, не CMakeFiles от чужой сборки.
+    rm -rf "$DEST_ADDONS/customrounds" "$DEST_ADDONS/metamod" 2>/dev/null || true
+    if cp -a "$BUILD/addons/." "$DEST_ADDONS/" 2>/dev/null; then
+      echo "==> Copied addons -> $DEST_ADDONS"
+    else
+      echo "==> WARN: copy to $DEST_ADDONS failed (permission?). Use:" >&2
+      echo "    $SO" >&2
+    fi
+  fi
 fi

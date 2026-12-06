@@ -262,7 +262,6 @@ set(CR_PLUGIN_SRCS
   src/events.cpp
   src/rounds.cpp
   src/sound_hook.cpp
-  src/invert_hook.cpp
   src/entity_utils.cpp
   src/grenade_shot_hook.cpp
 )

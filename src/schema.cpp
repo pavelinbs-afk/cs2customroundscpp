@@ -5,6 +5,7 @@
 
 #include <tier0/dbg.h>
 #include <schemasystem/schemasystem.h>
+#include <interfaces/interfaces.h>
 #include <entity2/entityinstance.h>
 
 #ifdef _WIN32
@@ -31,13 +32,13 @@ static int32_t ResolveOffset(const char* className, const char* fieldName)
 
 	for (SchemaClassInfoData_t* p = pClass; p; )
 	{
-		for (int i = 0; i < p->m_nFieldCount; i++)
+		for (int i = 0; i < p->m_nNumFields; i++)
 		{
 			SchemaClassFieldData_t& field = p->m_pFields[i];
-			if (!strcmp(field.m_pszName, fieldName))
+			if (!strcmp(field.m_pName, fieldName))
 				return field.m_nSingleInheritanceOffset;
 		}
-		p = p->m_nBaseClassCount ? p->m_pBaseClasses[0].m_pClass : nullptr;
+		p = p->m_nNumBaseClasses ? p->m_pBaseClasses[0].m_pClass : nullptr;
 	}
 
 	Warning("[CR] schema: field %s::%s not found\n", className, fieldName);

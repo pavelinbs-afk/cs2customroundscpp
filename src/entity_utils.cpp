@@ -244,7 +244,9 @@ void Entity_Teleport(CEntityInstance* pEnt, const CRVec3* pos, const CRQAngle* a
 		return;
 
 	auto fn = reinterpret_cast<TeleportFn>(vtable[kTeleportVtableIndex]);
-	if (!fn)
+	const auto fnAddr = reinterpret_cast<uintptr_t>(fn);
+	// Refuse a null/junk Teleport slot rather than jumping into garbage (kill/nade paths).
+	if (fnAddr < 0x100000ull || fnAddr >= 0x0000800000000000ull)
 		return;
 
 	fn(pEnt, pos, ang, vel);

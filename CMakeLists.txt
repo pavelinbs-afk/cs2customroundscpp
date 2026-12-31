@@ -38,7 +38,7 @@ set(_cr_roots
   "${CMAKE_SOURCE_DIR}/../.."
 )
 foreach(_root IN LISTS _cr_roots)
-  list(APPEND _cr_hl2sdk_candidates "${_root}/deps/hl2sdk-cs2")
+  list(APPEND _cr_hl2sdk_candidates "${_root}/deps/s2sdk-cs2")
   list(APPEND _cr_mms_candidates "${_root}/deps/metamod-source")
 endforeach()
 
@@ -55,11 +55,11 @@ if(NOT MMS_PATH OR NOT EXISTS "${MMS_PATH}/core/ISmmPlugin.h")
   endif()
 endif()
 
-set(HL2SDK_PATH "${HL2SDK_PATH}" CACHE PATH "Path to hl2sdk-cs2")
+set(HL2SDK_PATH "${HL2SDK_PATH}" CACHE PATH "Path to s2sdk-cs2")
 set(MMS_PATH "${MMS_PATH}" CACHE PATH "Path to metamod-source")
 
 if(NOT HL2SDK_PATH OR NOT EXISTS "${HL2SDK_PATH}/public/tier0/dbg.h")
-  message(FATAL_ERROR "HL2SDK not found. Run: bash build_cmake.sh")
+  message(FATAL_ERROR "s2sdk not found. Run: bash build_cmake.sh")
 endif()
 if(NOT MMS_PATH OR NOT EXISTS "${MMS_PATH}/core/ISmmPlugin.h")
   message(FATAL_ERROR "Metamod:Source not found. Run: bash build_cmake.sh")
@@ -70,6 +70,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 set(MMS_CORE "${MMS_PATH}/core")
+include("${CMAKE_CURRENT_SOURCE_DIR}/../deps/s2sdk.cmake")
 
 # Bake git metadata into the binary for `cr_status`.
 set(CR_GIT_COMMIT "unknown")
@@ -182,15 +183,7 @@ target_include_directories(customrounds_flags INTERFACE
   "${CMAKE_CURRENT_SOURCE_DIR}/src"
   "${MMS_CORE}"
   "${MMS_PATH}/third_party/khook/include"
-  "${HL2SDK_PATH}/thirdparty/protobuf-3.21.8/src"
-  "${HL2SDK_PATH}/public"
-  "${HL2SDK_PATH}/public/engine"
-  "${HL2SDK_PATH}/public/mathlib"
-  "${HL2SDK_PATH}/public/tier0"
-  "${HL2SDK_PATH}/public/tier1"
-  "${HL2SDK_PATH}/public/entity2"
-  "${HL2SDK_PATH}/public/game/server"
-  "${HL2SDK_PATH}/public/schemasystem"
+  ${S2SDK_INCLUDE_DIRS}
   "${HL2SDK_PATH}/game/shared"
   "${HL2SDK_PATH}/game/server"
   "${HL2SDK_PATH}/common"
@@ -209,9 +202,9 @@ set(CR_PROTO_FILES
 )
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  set(CR_PROTOC "${HL2SDK_PATH}/devtools/bin/linux/protoc")
+  set(CR_PROTOC "${S2SDK_PROTOC_LINUX}")
 else()
-  set(CR_PROTOC "${HL2SDK_PATH}/devtools/bin/protoc.exe")
+  set(CR_PROTOC "${S2SDK_PROTOC_WIN}")
 endif()
 
 if(NOT EXISTS "${CR_PROTOC}")
@@ -267,12 +260,12 @@ set(CR_PLUGIN_SRCS
 )
 
 set(CR_SDK_SRCS
-  "${HL2SDK_PATH}/public/tier0/memoverride.cpp"
-  "${HL2SDK_PATH}/entity2/entitysystem.cpp"
-  "${HL2SDK_PATH}/entity2/entityidentity.cpp"
-  "${HL2SDK_PATH}/entity2/entitykeyvalues.cpp"
-  "${HL2SDK_PATH}/tier1/convar.cpp"
-  "${HL2SDK_PATH}/tier1/keyvalues3.cpp"
+  "${S2SDK_MEMOVERRIDE}"
+  "${S2SDK_ENTITYSYSTEM_CPP}"
+  "${S2SDK_ENTITYIDENTITY_CPP}"
+  "${S2SDK_ENTITYKEYVALUES_CPP}"
+  "${S2SDK_CONVAR_CPP}"
+  "${S2SDK_KEYVALUES3_CPP}"
 )
 
 add_library(customrounds SHARED
@@ -292,7 +285,7 @@ set_target_properties(customrounds PROPERTIES
 )
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  set(HL2SDK_LIB "${HL2SDK_PATH}/lib/linux64")
+  set(HL2SDK_LIB "${S2SDK_LIBDIR}")
   set(CR_SDK_LIBS
     "${HL2SDK_LIB}/mathlib.a"
     "${HL2SDK_LIB}/interfaces.a"
@@ -333,5 +326,5 @@ else()
   message(FATAL_ERROR "Unsupported platform: ${CMAKE_SYSTEM_NAME}")
 endif()
 
-message(STATUS "customrounds: HL2SDK=${HL2SDK_PATH}")
+message(STATUS "customrounds: S2SDK=${HL2SDK_PATH}")
 message(STATUS "customrounds: MMS=${MMS_PATH}")

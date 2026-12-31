@@ -8,6 +8,7 @@
 #include <igameevents.h>
 #include <icvar.h>
 #include <entity2/entitysystem.h>
+#include <gameentitysystem.h>
 
 #define CR_MAXPLAYERS 64
 
@@ -51,6 +52,11 @@ extern CGameEntitySystem* g_pGameEntitySystem;
 
 inline CGlobalVars* GetGlobals()
 {
+	if (g_pNetServerService)
+	{
+		if (INetworkGameServer* pServer = g_pNetServerService->GetIGameServer())
+			return pServer->GetGlobals();
+	}
 	return g_pEngine ? g_pEngine->GetServerGlobals() : nullptr;
 }
 

@@ -95,10 +95,10 @@ if [ "$BUILD" != "$ROOT/build" ]; then
   echo "==> Build dir (Linux fs): $BUILD"
 fi
 
-if [ ! -f "$DEPS/hl2sdk-cs2/public/tier0/dbg.h" ]; then
-  echo "==> Cloning hl2sdk-cs2"
-  rm -rf "$DEPS/hl2sdk-cs2"
-  git clone --branch cs2 --depth 1 https://github.com/alliedmodders/hl2sdk.git "$DEPS/hl2sdk-cs2"
+if [ ! -f "$DEPS/s2sdk-cs2/public/engine2/ivengineserver2.h" ]; then
+  echo "==> Cloning s2sdk-cs2"
+  rm -rf "$DEPS/s2sdk-cs2"
+  git clone --branch cs2 --depth 1 https://github.com/alliedmodders/s2sdk.git "$DEPS/s2sdk-cs2"
 fi
 
 if [ ! -f "$DEPS/metamod-source/core/ISmmPlugin.h" ]; then
@@ -106,11 +106,11 @@ if [ ! -f "$DEPS/metamod-source/core/ISmmPlugin.h" ]; then
   git clone --recursive --depth 1 https://github.com/alliedmodders/metamod-source.git "$DEPS/metamod-source"
 fi
 
-chmod +x "$DEPS/hl2sdk-cs2/devtools/bin/linux/protoc" 2>/dev/null || true
+chmod +x "$DEPS/s2sdk-cs2/devtools/bin/linux/protoc" 2>/dev/null || true
 
 cmake -S "$ROOT" -B "$BUILD" \
   -DCMAKE_BUILD_TYPE=Release \
-  -DHL2SDK_PATH="$DEPS/hl2sdk-cs2" \
+  -DHL2SDK_PATH="$DEPS/s2sdk-cs2" \
   -DMMS_PATH="$DEPS/metamod-source"
 
 cmake --build "$BUILD" -j"$(nproc)"

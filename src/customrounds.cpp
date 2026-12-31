@@ -36,11 +36,6 @@ IGameEventManager2* g_pGameEventManager = nullptr;
 INetworkServerService* g_pNetServerService = nullptr;
 CGameEntitySystem* g_pGameEntitySystem = nullptr;
 
-CGameEntitySystem* GameEntitySystem()
-{
-	return g_pGameEntitySystem;
-}
-
 static void* g_pEventMgrVtbl = nullptr;
 static void* g_pEntSysVtbl = nullptr;
 
@@ -49,11 +44,6 @@ static void* g_pEntSysVtbl = nullptr;
 #else
 #define SERVER_LIB "/libserver.so"
 #endif
-
-// Engine only passes this by reference; KHook needs a complete type for sizeof.
-class GameSessionConfiguration_t
-{
-};
 
 template <typename CLASS, typename RETURN, typename... ARGS>
 static void AddGlobalByVtbl(KHook::Virtual<CLASS, RETURN, ARGS...>& hook, void* vtbl)
@@ -162,6 +152,7 @@ bool CustomRoundsPlugin::Load(PluginId id, ISmmAPI* ismm, char* error, size_t ma
 	GET_V_IFACE_CURRENT(GetEngineFactory, g_pEngine, IVEngineServer2, SOURCE2ENGINETOSERVER_INTERFACE_VERSION);
 	GET_V_IFACE_CURRENT(GetServerFactory, g_pServer, ISource2Server, SOURCE2SERVER_INTERFACE_VERSION);
 	GET_V_IFACE_CURRENT(GetEngineFactory, g_pNetServerService, INetworkServerService, NETWORKSERVERSERVICE_INTERFACE_VERSION);
+	GET_V_IFACE_CURRENT(GetEngineFactory, g_pGameResourceServiceServer, IGameResourceService, GAMERESOURCESERVICESERVER_INTERFACE_VERSION);
 
 	g_SMAPI->AddListener(this, this);
 
